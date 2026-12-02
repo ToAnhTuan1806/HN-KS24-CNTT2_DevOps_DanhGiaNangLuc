@@ -1,21 +1,21 @@
 # Bài làm DevOps – ShopLite
 
 Họ tên: Tô Anh Tuấn
-Mã sinh viên:
+Mã sinh viên: 100984
 Lớp: HN-KS24-CNTT2
-Repository: https://github.com/ToAnhTuan1806/HN-KS24-CNTT2_DevOps_DanhGiaNangLuc
+Repository: <https://github.com/ToAnhTuan1806/HN-KS24-CNTT2_DevOps_DanhGiaNangLuc>
 
 ## Pha 1 (không dùng AI) – tự đánh dấu phần đã push trước mốc 1
 
 - [x] 4.1.1 Git  - [x] 4.1.2 Nginx  - [x] 4.1.3 PostgreSQL
-- [x] 4.2.1 Dockerfile  - [x] 4.2.2 docker-compose  - [x] 4.2.3 CI
+- [ ] 4.2.1 Dockerfile  - [ ] 4.2.2 docker-compose  - [ ] 4.2.3 CI
 
 ## Pha 2 (được dùng AI)
 
 ### Báo cáo sự cố hệ thống junior/
 
 | # | Hiện tượng (lỗi gì, xem ở đâu) | Nguyên nhân | Cách sửa | Kiểm chứng bằng lệnh nào |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Container `db` dừng ngay khi khởi động, log `docker compose -f junior/docker-compose.yml logs db` báo `Error: Database is uninitialized and superuser password is not specified` | `junior/docker-compose.yml` dùng biến `${POSTGRES_PASSWORD}` cho `POSTGRES_PASSWORD`, nhưng `junior/.env.example` (và `junior/.env`) chỉ khai báo khoá `DB_PASSWORD` nên biến bị rỗng | Đổi `POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}` thành `POSTGRES_PASSWORD: ${DB_PASSWORD}` trong `junior/docker-compose.yml` để đồng bộ mật khẩu giữa `db` và `app` | `cp junior/.env.example junior/.env && docker compose -f junior/docker-compose.yml up -d db && docker compose -f junior/docker-compose.yml ps` (`db` lên trạng thái `healthy`) |
 | 2 | Container `app` báo lỗi không kết nối được CSDL trong `docker compose -f junior/docker-compose.yml logs app` (`UnknownHostException: postgres` / `Connection refused`) | `junior/docker-compose.yml` đặt `DB_HOST: postgres` trong khi tên dịch vụ PostgreSQL trong compose là `db` | Đổi `DB_HOST: postgres` thành `DB_HOST: db` (và khai báo rõ `DB_PORT: 5432`) trong `junior/docker-compose.yml` | `docker compose -f junior/docker-compose.yml logs app` và `curl http://localhost:8080/actuator/health` (trả `status: UP`, `components.db.status: UP`) |
 | 3 | Container `proxy` crash ngay khi khởi động, log `docker compose -f junior/docker-compose.yml logs proxy` báo `"server" directive is not allowed here in /etc/nginx/nginx.conf:1` | `junior/docker-compose.yml` mount `./nginx/default.conf` vào `/etc/nginx/nginx.conf:ro` (ghi đè tệp cấu hình chính), trong khi `default.conf` chỉ chứa block `server { ... }` thuộc thư mục `conf.d` | Đổi đường dẫn mount trong `junior/docker-compose.yml` thành `./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro` | `docker compose -f junior/docker-compose.yml up -d proxy && docker compose -f junior/docker-compose.yml logs proxy` (Nginx khởi động không báo lỗi cú pháp) |
@@ -25,7 +25,7 @@ Repository: https://github.com/ToAnhTuan1806/HN-KS24-CNTT2_DevOps_DanhGiaNangLuc
 ### Pipeline phát hành (release.yml): lỗi đã sửa
 
 | # | Hiện tượng (lỗi gì, xem ở đâu) | Nguyên nhân | Cách sửa | Kiểm chứng bằng lệnh / cách nào |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | Push tag `release-1` lên GitHub nhưng workflow `Release image` không kích hoạt (xem tab Actions) | Mục `on.push` trong `.github/workflows/release.yml` đang cấu hình `branches: ['release-*']` thay vì `tags` | Đổi `branches:` thành `tags: ['release-*']` | `git tag -a release-1 -m "Release 1" && git push origin release-1`, kiểm tra tab Actions thấy workflow tự chạy |
 | 2 | Bước `Run tests` báo lỗi không hỗ trợ Java / phiên bản JDK không khớp (xem log job trên GitHub Actions) | Workflow cài `java-version: '11'` trong khi `app/build.gradle` và Spring Boot 3.3.5 yêu cầu JDK 17 | Đổi `java-version: '11'` thành `java-version: '17'` (kèm `cache: gradle`) | Kiểm tra bước `Set up JDK 17` và `Run tests` chạy xanh trên GitHub Actions |
 | 3 | Bước `Test` báo lỗi `./gradlew: No such file or directory` | Lệnh `./gradlew test` chạy ở thư mục gốc repository thay vì thư mục `app/` | Thêm `defaults.run.working-directory: app` cho job `test` | Kiểm tra bước `Run tests` tìm thấy `./gradlew` và pass toàn bộ unit test |
@@ -37,7 +37,7 @@ Repository: https://github.com/ToAnhTuan1806/HN-KS24-CNTT2_DevOps_DanhGiaNangLuc
 ### Nhật ký dùng AI
 
 | # | Bạn hỏi AI điều gì | AI gợi ý gì | Bạn giữ / sửa / bỏ, vì sao |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Nhờ AI rà soát và chẩn đoán toàn bộ lỗi khiến hệ thống `junior/` (`junior/docker-compose.yml`, `junior/nginx/default.conf`, `junior/.env.example`) không khởi động được và thiết lập healthcheck, thứ tự khởi động, giới hạn tài nguyên | AI chỉ ra 4 lỗi chính (`POSTGRES_PASSWORD` sai tên biến so với `.env`, `DB_HOST: postgres` sai tên service `db`, mount đè `/etc/nginx/nginx.conf`, `proxy_pass http://shop-app:8080` sai tên service `app`) và đề xuất thêm `healthcheck` cho `db` (`pg_isready`) và `app` (`wget` gọi `/actuator/health`), dùng `depends_on: condition: service_healthy`, `restart: unless-stopped`, và `deploy.resources.limits.memory: 512M` | **Giữ** toàn bộ bản sửa lỗi và cấu hình `healthcheck` bằng `wget` có sẵn trong `eclipse-temurin:17-jre-alpine` (không cài thêm `curl` để giữ image nhẹ < 300 MB). Đã tự kiểm chứng bằng `docker compose -f junior/docker-compose.yml down -v && up -d --build`, xác nhận `RestartCount=0`, `Memory=536870912`, cả `db` và `app` đạt `healthy`, gọi qua proxy trả 200 và `UP` |
 | 2 | Nhờ AI phân tích lỗi trong `.github/workflows/release.yml` và bổ sung tiêu chí nâng cao (chỉ đẩy khi test xanh, gắn tag `latest`, `/api/version` trả đúng tên tag) | AI liệt kê 6 lỗi (`branches` thay vì `tags`, thiếu `permissions: packages: write`, `java-version: '11'`, thiếu `working-directory: app`, `context: .`, tên owner có chữ hoa) và đề xuất tách job `test` + `needs: test`, lowercase `github.repository_owner`, thêm tag `latest`, truyền `build-args: APP_VERSION=${{ github.ref_name }}` kết hợp `ARG/ENV APP_VERSION` trong `app/Dockerfile` | **Giữ** cấu trúc 2 job (`test` -> `image`) và cách lowercase owner bằng `tr` (đơn giản, không cần thêm action phụ). Đã kiểm chứng cục bộ bằng `docker build --build-arg APP_VERSION=release-1` để chắc chắn `/api/version` trả `{"version":"release-1"}` trước khi push tag `release-1` |
 | 3 | Nhờ AI review lại phần đóng gói tầng Fresher (`app/Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`) để đảm bảo khớp toàn bộ tiêu chí đánh giá | AI gợi ý dùng multi-stage `gradle:8.10-jdk17-alpine` + `eclipse-temurin:17-jre-alpine`, chạy bằng user thường `shop`, khai báo volume/network ở cấp gốc compose, ánh xạ đúng 4 biến trong `.env.example` và dùng `actions/setup-java@v4` với `cache: gradle` trong `ci.yml` | **Giữ** cấu trúc multi-stage và bổ sung thêm `app/.dockerignore` để loại trừ thư mục `build/` và `.gradle/` khi build context. Đã tự kiểm chứng build, chạy độc lập với `SPRING_PROFILES_ACTIVE=local`, và kiểm chứng lưu dữ liệu bền vững sau `docker compose down` rồi `up -d` |
